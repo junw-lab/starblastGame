@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { depth } from 'three/tsl';
 import * as planck from 'planck';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { degToRad, radToDeg } from 'three/src/math/MathUtils.js';
+
 const world = new planck.World({gravity: {x:0, y:0}});
 /* scene and ship creation */
 let forwardSpeed = 0
@@ -9,11 +12,13 @@ let forwardHeld = false
 let turnLeft = false;
 let turnRight = false;
 let turnSpeed = 3
+let tiltStrength = 3
 let targetTilt = 0;
 let recoverAngularVelocity = 15;
 const mapHeight = 50;
 const mapWidth = 50;
 const scene = new THREE.Scene();
+scene.add(new THREE.AmbientLight(0xffffff, 0));
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
 const forwardForce = {x: 0, y: 20};
 
@@ -27,25 +32,44 @@ const renderer = new THREE.WebGLRenderer();
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
-const geometry = new THREE.BoxGeometry(1, 3, 1);
-const material = new THREE.MeshBasicMaterial({color: 0x00ff00});
-const cube = new THREE.Mesh(geometry, material);
+// const geometry = new THREE.BoxGeometry(1, 3, 1);
+// const material = new THREE.MeshBasicMaterial({color: 0x00ff00});
+// const cube = new THREE.Mesh(geometry, material);
 const group = new THREE.Group();
-group.add(cube)
+const tiltGroup = new THREE.Group();
+group.add(tiltGroup)
+
+const loader = new GLTFLoader();
+const loadShipModel = await loader.loadAsync('./Ship.glb')
+const shipModel = loadShipModel.scene
+shipModel.scale.setScalar(0.8)
+tiltGroup.add(shipModel)
+
+shipModel.rotation.x = THREE.MathUtils.degToRad(90)
+shipModel.rotation.y = THREE.MathUtils.degToRad(180)
+
 scene.add(group)
 camera.position.z = 15;
+
+const directionalLight = new THREE.DirectionalLight( 0xffffff, 3 );
+directionalLight.position.set(5,5,5)
+scene.add( directionalLight );
+// const helper = new THREE.DirectionalLightHelper(directionalLight, 2)
+// scene.add(helper)
+
+
 
 /* planck js */
 let shipBody = world.createBody({
     type: "dynamic",
-    position: {x: cube.position.x, y: cube.position.y},
+    position: {x: shipModel.position.x, y: shipModel.position.y},
     userData: 'ship',
 
 })
 
 shipBody.createFixture({
-    shape: new planck.Box(cube['geometry']['parameters']['width']/2, cube['geometry']['parameters']['height']/2 ),
-    density: 1.0,
+    shape: new planck.Box(0.4, 1.2),
+    density: 1.5625,
     friction: 0.3,
 })
 
@@ -78,8 +102,11 @@ function animate(time){
     const delta = timer.getDelta()
 
     if (forwardHeld == true){
-        const worldForce = shipBody.getWorldVector(forwardForce)
-        shipBody.applyForce(worldForce, shipBody.getWorldCenter())
+        if (turnLeft != true || turnRight != true){
+            tiltGroup.rotation.y = THREE.MathUtils.damp((tiltGroup.rotation.y),0, 2, delta )
+            const worldForce = shipBody.getWorldVector(forwardForce)
+            shipBody.applyForce(worldForce, shipBody.getWorldCenter())
+        }
         
     } else{
         if (localShipVelocity['y'] != 0){
@@ -89,7 +116,7 @@ function animate(time){
             // }
 
         }
-        cube.rotation.y = THREE.MathUtils.damp((cube.rotation.y),0, 2, delta )
+        tiltGroup.rotation.y = THREE.MathUtils.damp((tiltGroup.rotation.y),0, 2, delta )
 
     }
 
@@ -97,17 +124,16 @@ function animate(time){
         shipBody.setAngularVelocity(turnSpeed)
 
         /* spaceship tilting on the y axis when turning left or right */
-        cube.rotation.y = (THREE.MathUtils.damp(cube.rotation.y, -(THREE.MathUtils.degToRad(30)), 1, delta))
+        tiltGroup.rotation.y = (THREE.MathUtils.damp(tiltGroup.rotation.y, -(THREE.MathUtils.degToRad(70)), tiltStrength, delta))
 
     }
 
     group.rotation.z = shipBody.getAngle();
-
     if (turnRight == true && turnLeft != true ){
         shipBody.setAngularVelocity(-(turnSpeed))
 
         /* spaceship tilting on the y axis when turning left or right */
-        cube.rotation.y = (THREE.MathUtils.damp(cube.rotation.y, (THREE.MathUtils.degToRad(30)), 1, delta))
+        tiltGroup.rotation.y = (THREE.MathUtils.damp(tiltGroup.rotation.y, (THREE.MathUtils.degToRad(70)), tiltStrength, delta))
 
     }
     
@@ -185,20 +211,28 @@ function createStar(x, y){
     const starCanvas = document.createElement('canvas')
     starCanvas.width = 64;
     starCanvas.height = 64;
+    const starRadius = 8;
+    const innerGlowRadius = 20;
+    
 
     const ctx = starCanvas.getContext('2d')
     ctx.beginPath()
     const gradient = ctx.createRadialGradient(
-        starCanvas.width / 2, starCanvas.height / 2, 0,
-        starCanvas.width / 2, starCanvas.height / 2, 20
+        starCanvas.width/2, starCanvas.height/2, starRadius, starCanvas.width/2, starCanvas.height/2, starRadius + innerGlowRadius
     );
-    gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    gradient.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
     gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
 
-    ctx.beginPath();
-    ctx.arc(starCanvas.width/2, starCanvas.height/2, 20, 0, Math.PI*2);
+   ctx.beginPath();
+    ctx.arc(starCanvas.width/2, starCanvas.height/2, starRadius+innerGlowRadius, 0, Math.PI*2);
     ctx.fillStyle = gradient
+    ctx.fill()
+
+    ctx.beginPath();
+    ctx.arc(starCanvas.width/2, starCanvas.height/2, starRadius, 0, Math.PI*2);
+    ctx.fillStyle = 'white'
     ctx.fill();
+
 
     const starTexture = new THREE.CanvasTexture(starCanvas);
     const starMaterial = new THREE.SpriteMaterial({ map: starTexture });
@@ -260,14 +294,14 @@ for (let column = 0; column < numberOfColumns; column ++){
             stars.push(star)
 
 
-            /* draw top */
-            drawLine(cellLeft, cellTop, cellRight, cellTop)
-            /* draw bottom */
-            drawLine(cellLeft, cellBottom, cellRight, cellBottom)
-            /* draw left */
-            drawLine(cellLeft, cellTop, cellLeft, cellBottom)
-            /* draw right */
-            drawLine(cellRight, cellTop, cellRight, cellBottom)
+            // /* draw top */
+            // drawLine(cellLeft, cellTop, cellRight, cellTop)
+            // /* draw bottom */
+            // drawLine(cellLeft, cellBottom, cellRight, cellBottom)
+            // /* draw left */
+            // drawLine(cellLeft, cellTop, cellLeft, cellBottom)
+            // /* draw right */
+            // drawLine(cellRight, cellTop, cellRight, cellBottom)
 
         }
     }
