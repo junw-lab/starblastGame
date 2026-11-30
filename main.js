@@ -1,8 +1,6 @@
 import * as THREE from 'three';
-import { depth } from 'three/tsl';
 import * as planck from 'planck';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { degToRad, radToDeg } from 'three/src/math/MathUtils.js';
 
 
 /* scene and ship creation */
@@ -81,7 +79,6 @@ world.on('begin-contact', function(contact){
     const contactBName = (contact.getFixtureB().getBody().getUserData())
     if (contactAName == 'ship' && contactBName == 'wall' || contactBName == 'ship' && contactAName == 'wall'){
         hitWall = true
-        console.log("hit wall")
         setTimeout(() => {hitWall = false}, 500)
     }})
 
@@ -113,14 +110,16 @@ window.addEventListener("keyup", (event) => {
     }
 })
 
+function applyLocalForce(force){
+    const worldForce = shipBody.getWorldVector(force)
+    shipBody.applyForce(worldForce, shipBody.getWorldCenter())
+}
 // animation loop
 function animate(time){
     timer.update(time);
     const delta = timer.getDelta()
     const shipVelocity = shipBody.getLinearVelocity();
-    console.log(`Ship velocity: ${shipVelocity}`)
     const localShipVelocity = shipBody.getLocalVector(shipVelocity)
-    console.log(`Local ship velocity: ${localShipVelocity}`)
     const sidewaysForce = {
         x: -localShipVelocity.x * 10,
         y: 0
@@ -130,23 +129,19 @@ function animate(time){
         y: -localShipVelocity.y * 4,
     }
     
-    const worldSidewaysForce = shipBody.getWorldVector(sidewaysForce)
-    shipBody.applyForce(worldSidewaysForce, shipBody.getWorldCenter())  
+    applyLocalForce(sidewaysForce)
 
     if (forwardHeld){
         if (!turnLeft || !turnRight){
-            tiltGroup.rotation.y = THREE.MathUtils.damp((tiltGroup.rotation.y),0, 2, delta )
-            const worldForce = shipBody.getWorldVector(forwardForce)
-            shipBody.applyForce(worldForce, shipBody.getWorldCenter())
+            tiltGroup.rotation.y = THREE.MathUtils.damp(tiltGroup.rotation.y,0, 2, delta )
+            applyLocalForce(forwardForce)
         }
         
     } else{
-        if (localShipVelocity['y'] != 0){
-            const worldBackwardsForce = shipBody.getWorldVector(backwardsForce)
-            shipBody.applyForce(worldBackwardsForce, shipBody.getWorldCenter())
-
+        if (localShipVelocity.y != 0){
+            applyLocalForce(backwardsForce)
         }
-        tiltGroup.rotation.y = THREE.MathUtils.damp((tiltGroup.rotation.y),0, 2, delta )
+        tiltGroup.rotation.y = THREE.MathUtils.damp(tiltGroup.rotation.y,0, 2, delta )
 
     }
 
@@ -160,7 +155,7 @@ function animate(time){
 
     group.rotation.z = shipBody.getAngle();
     if (turnRight && !turnLeft){
-        shipBody.setAngularVelocity(-(turnSpeed))
+        shipBody.setAngularVelocity(-turnSpeed)
 
         /* spaceship tilting on the y axis when turning left or right */
         tiltGroup.rotation.y = (THREE.MathUtils.damp(tiltGroup.rotation.y, (THREE.MathUtils.degToRad(70)), tiltStrength, delta))
@@ -177,16 +172,15 @@ function animate(time){
         }
         }
     const shipPosition = shipBody.getPosition()
-    group.position.x = shipPosition['x']
-    group.position.y = shipPosition['y']
+    group.position.x = shipPosition.x
+    group.position.y = shipPosition.y
 
     world.step(delta);
     camera.position.x = group.position.x;
     camera.position.y = group.position.y;
     renderer.render(scene, camera)
-    /* console.log(`X position: ${cube.position.x} \n Y position: ${cube.position.y}`) */
     for (const star of stars){
-        star.material.opacity = 0.7 + Math.sin(time / 500 + star['pulseOffset']) * 0.3;
+        star.material.opacity = 0.7 + Math.sin(time / 500 + star.pulseOffset) * 0.3;
     }
 };
 
@@ -312,7 +306,7 @@ function createBorderChain(){
         userData: 'wall'
     }
     )
-    let wallFixture = wallBody.createFixture({
+    wallBody.createFixture({
         type: "static",
         shape: chain,
         density: 0,
@@ -323,5 +317,4 @@ function createBorderChain(){
 }
 
 createBorderChain()
-// drawLine(-(mapWidth/2), mapHeight /2, mapWidth/2, mapHeight/ 2, 0xFFFFFF, 0)
 createBorderLine()
