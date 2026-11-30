@@ -4,7 +4,7 @@ import * as planck from 'planck';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { degToRad, radToDeg } from 'three/src/math/MathUtils.js';
 
-const world = new planck.World({gravity: {x:0, y:0}});
+
 /* scene and ship creation */
 let forwardSpeed = 0
 let maximumSpeed = 6
@@ -13,28 +13,39 @@ let turnLeft = false;
 let turnRight = false;
 let turnSpeed = 3
 let tiltStrength = 3
-let targetTilt = 0;
 let recoverAngularVelocity = 15;
-const mapHeight = 50;
-const mapWidth = 50;
-const scene = new THREE.Scene();
-scene.add(new THREE.AmbientLight(0xffffff, 0));
-const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+let hitWall = false
 const forwardForce = {x: 0, y: 20};
 
-let hitWall = false
 
-const timer = new THREE.Timer();
-timer.connect(document)
+// set up map
+const world = new planck.World({gravity: {x:0, y:0}});
+const mapHeight = 50;
+const mapWidth = 50;
 
+// set up scene
+const scene = new THREE.Scene();
+scene.add(new THREE.AmbientLight(0xffffff, 0));
 
+// set up renderer
 const renderer = new THREE.WebGLRenderer();
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
-// const geometry = new THREE.BoxGeometry(1, 3, 1);
-// const material = new THREE.MeshBasicMaterial({color: 0x00ff00});
-// const cube = new THREE.Mesh(geometry, material);
+// set up camera
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.z = 15;
+
+// set up lighting 
+const directionalLight = new THREE.DirectionalLight( 0xffffff, 3 );
+directionalLight.position.set(5,5,5)
+scene.add( directionalLight );
+
+// for delta
+const timer = new THREE.Timer();
+timer.connect(document)
+
+// set up groups and load ship
 const group = new THREE.Group();
 const tiltGroup = new THREE.Group();
 group.add(tiltGroup)
@@ -49,17 +60,8 @@ shipModel.rotation.x = THREE.MathUtils.degToRad(90)
 shipModel.rotation.y = THREE.MathUtils.degToRad(180)
 
 scene.add(group)
-camera.position.z = 15;
 
-const directionalLight = new THREE.DirectionalLight( 0xffffff, 3 );
-directionalLight.position.set(5,5,5)
-scene.add( directionalLight );
-// const helper = new THREE.DirectionalLightHelper(directionalLight, 2)
-// scene.add(helper)
-
-
-
-/* planck js */
+/* planck js ship creation */
 let shipBody = world.createBody({
     type: "dynamic",
     position: {x: shipModel.position.x, y: shipModel.position.y},
@@ -73,7 +75,7 @@ shipBody.createFixture({
     friction: 0.3,
 })
 
-
+// detect contacts
 world.on('begin-contact', function(contact){
     const contactAName = (contact.getFixtureA().getBody().getUserData())
     const contactBName = (contact.getFixtureB().getBody().getUserData())
@@ -82,99 +84,6 @@ world.on('begin-contact', function(contact){
         console.log("hit wall")
         setTimeout(() => {hitWall = false}, 500)
     }})
-
-/* animation loop */
-function animate(time){
-    timer.update(time);
-    const shipVelocity = shipBody.getLinearVelocity();
-    const localShipVelocity = shipBody.getLocalVector(shipVelocity)
-    console.log(localShipVelocity['y'])
-    const sidewaysForce = {
-        x: -localShipVelocity.x * 10,
-        y: 0
-    }
-    const backwardsForce = {
-        x: 0,
-        y: -localShipVelocity.y * 4,
-    }
-    const worldSidewaysForce = shipBody.getWorldVector(sidewaysForce)
-    shipBody.applyForce(worldSidewaysForce, shipBody.getWorldCenter())  
-    const delta = timer.getDelta()
-
-    if (forwardHeld == true){
-        if (turnLeft != true || turnRight != true){
-            tiltGroup.rotation.y = THREE.MathUtils.damp((tiltGroup.rotation.y),0, 2, delta )
-            const worldForce = shipBody.getWorldVector(forwardForce)
-            shipBody.applyForce(worldForce, shipBody.getWorldCenter())
-        }
-        
-    } else{
-        if (localShipVelocity['y'] != 0){
-            const worldBackwardsForce = shipBody.getWorldVector(backwardsForce)
-            // if (Math.min(0, worldBackwardsForce.y) != 0){
-                shipBody.applyForce(worldBackwardsForce, shipBody.getWorldCenter())
-            // }
-
-        }
-        tiltGroup.rotation.y = THREE.MathUtils.damp((tiltGroup.rotation.y),0, 2, delta )
-
-    }
-
-    if (turnLeft == true && turnRight != true ){
-        shipBody.setAngularVelocity(turnSpeed)
-
-        /* spaceship tilting on the y axis when turning left or right */
-        tiltGroup.rotation.y = (THREE.MathUtils.damp(tiltGroup.rotation.y, -(THREE.MathUtils.degToRad(70)), tiltStrength, delta))
-
-    }
-
-    group.rotation.z = shipBody.getAngle();
-    if (turnRight == true && turnLeft != true ){
-        shipBody.setAngularVelocity(-(turnSpeed))
-
-        /* spaceship tilting on the y axis when turning left or right */
-        tiltGroup.rotation.y = (THREE.MathUtils.damp(tiltGroup.rotation.y, (THREE.MathUtils.degToRad(70)), tiltStrength, delta))
-
-    }
-    
-    //angular velocity recovery
-    if (turnRight == false && turnLeft == false){
-        if (shipBody.getAngularVelocity() > 0){
-            shipBody.setAngularVelocity(Math.max(0, shipBody.getAngularVelocity() - recoverAngularVelocity * delta))
-        } 
-        if (shipBody.getAngularVelocity() < 0){
-            shipBody.setAngularVelocity(Math.min(0, shipBody.getAngularVelocity() + recoverAngularVelocity * delta))
-        }
-        }
-    const shipPosition = shipBody.getPosition()
-    group.position.x = shipPosition['x']
-    group.position.y = shipPosition['y']
-
-    // const limitShipPositionX = THREE.MathUtils.clamp(shipPosition.x, -mapWidth /2 , mapWidth / 2)
-    // const limitShipPositionY = THREE.MathUtils.clamp(shipPosition.y, -mapWidth /2 , mapWidth / 2)
-
-    // group.position.set(limitShipPositionX, limitShipPositionY, 0)
-    // shipBody.setPosition({x: limitShipPositionX, y: limitShipPositionY})
-
-    
-    // console.log(`Ship Body position: ${shipBody.getPosition()}`)
-    // console.log(`Group Body position: ${group.position.x} ${group.position.y}`)
-
-    // group.position.x = THREE.MathUtils.clamp(group.position.x, -(mapWidth / 2), mapWidth / 2)
-    // group.position.y = THREE.MathUtils.clamp(group.position.y, -(mapHeight / 2), (mapHeight / 2))
-    
-
-    world.step(delta);
-    camera.position.x = group.position.x;
-    camera.position.y = group.position.y;
-    renderer.render(scene, camera)
-    /* console.log(`X position: ${cube.position.x} \n Y position: ${cube.position.y}`) */
-    for (const star of stars){
-        star.material.opacity = 0.7 + Math.sin(time / 500 + star['pulseOffset']) * 0.3;
-    }
-};
-
-renderer.setAnimationLoop(animate)
 
 
 /* input */ 
@@ -203,6 +112,87 @@ window.addEventListener("keyup", (event) => {
         turnRight = false
     }
 })
+
+// animation loop
+function animate(time){
+    timer.update(time);
+    const delta = timer.getDelta()
+    const shipVelocity = shipBody.getLinearVelocity();
+    console.log(`Ship velocity: ${shipVelocity}`)
+    const localShipVelocity = shipBody.getLocalVector(shipVelocity)
+    console.log(`Local ship velocity: ${localShipVelocity}`)
+    const sidewaysForce = {
+        x: -localShipVelocity.x * 10,
+        y: 0
+    }
+    const backwardsForce = {
+        x: 0,
+        y: -localShipVelocity.y * 4,
+    }
+    
+    const worldSidewaysForce = shipBody.getWorldVector(sidewaysForce)
+    shipBody.applyForce(worldSidewaysForce, shipBody.getWorldCenter())  
+
+    if (forwardHeld){
+        if (!turnLeft || !turnRight){
+            tiltGroup.rotation.y = THREE.MathUtils.damp((tiltGroup.rotation.y),0, 2, delta )
+            const worldForce = shipBody.getWorldVector(forwardForce)
+            shipBody.applyForce(worldForce, shipBody.getWorldCenter())
+        }
+        
+    } else{
+        if (localShipVelocity['y'] != 0){
+            const worldBackwardsForce = shipBody.getWorldVector(backwardsForce)
+            shipBody.applyForce(worldBackwardsForce, shipBody.getWorldCenter())
+
+        }
+        tiltGroup.rotation.y = THREE.MathUtils.damp((tiltGroup.rotation.y),0, 2, delta )
+
+    }
+
+    if (turnLeft && !turnRight){
+        shipBody.setAngularVelocity(turnSpeed)
+
+        /* spaceship tilting on the y axis when turning left or right */
+        tiltGroup.rotation.y = (THREE.MathUtils.damp(tiltGroup.rotation.y, -(THREE.MathUtils.degToRad(70)), tiltStrength, delta))
+
+    }
+
+    group.rotation.z = shipBody.getAngle();
+    if (turnRight && !turnLeft){
+        shipBody.setAngularVelocity(-(turnSpeed))
+
+        /* spaceship tilting on the y axis when turning left or right */
+        tiltGroup.rotation.y = (THREE.MathUtils.damp(tiltGroup.rotation.y, (THREE.MathUtils.degToRad(70)), tiltStrength, delta))
+
+    }
+    
+    //angular velocity recovery
+    if (!turnRight && !turnLeft){
+        if (shipBody.getAngularVelocity() > 0){
+            shipBody.setAngularVelocity(Math.max(0, shipBody.getAngularVelocity() - recoverAngularVelocity * delta))
+        } 
+        if (shipBody.getAngularVelocity() < 0){
+            shipBody.setAngularVelocity(Math.min(0, shipBody.getAngularVelocity() + recoverAngularVelocity * delta))
+        }
+        }
+    const shipPosition = shipBody.getPosition()
+    group.position.x = shipPosition['x']
+    group.position.y = shipPosition['y']
+
+    world.step(delta);
+    camera.position.x = group.position.x;
+    camera.position.y = group.position.y;
+    renderer.render(scene, camera)
+    /* console.log(`X position: ${cube.position.x} \n Y position: ${cube.position.y}`) */
+    for (const star of stars){
+        star.material.opacity = 0.7 + Math.sin(time / 500 + star['pulseOffset']) * 0.3;
+    }
+};
+
+renderer.setAnimationLoop(animate)
+
+
 
 /* background */
 const stars = []
