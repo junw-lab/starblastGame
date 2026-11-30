@@ -44,22 +44,36 @@ const timer = new THREE.Timer();
 timer.connect(document)
 
 // set up groups and load ship
-const group = new THREE.Group();
-const tiltGroup = new THREE.Group();
-group.add(tiltGroup)
+const shipGroup = new THREE.Group();
+const shipTiltGroup = new THREE.Group();
+shipGroup.add(shipTiltGroup)
 
 const loader = new GLTFLoader();
-const loadShipModel = await loader.loadAsync('./Ship.glb')
-const shipModel = loadShipModel.scene
+const loadShipModel = await loader.loadAsync('./Ship.glb');
+const shipModel = loadShipModel.scene;
 shipModel.scale.setScalar(0.8)
-tiltGroup.add(shipModel)
+shipTiltGroup.add(shipModel)
 
 shipModel.rotation.x = THREE.MathUtils.degToRad(90)
 shipModel.rotation.y = THREE.MathUtils.degToRad(180)
 
-scene.add(group)
+scene.add(shipGroup)
+ 
+// set up asteroid groups and create
+const asteroidRadius = 2
+const asteroidGroup = new THREE.Group();
+const asteroidTiltGroup = new THREE.Group()
+asteroidGroup.add(asteroidTiltGroup)
+const loadAsteroid = await loader.loadAsync('./asteroid.glb');
+const asteroid = loadAsteroid.scene;
+asteroidTiltGroup.add(asteroid)
+asteroid.scale.setScalar(asteroidRadius)
+asteroidGroup.position.set(5, 5, 0)
+console.log(asteroidGroup.position)
 
-/* planck js ship creation */
+scene.add(asteroidGroup)
+
+/* planck js */
 let shipBody = world.createBody({
     type: "dynamic",
     position: {x: shipModel.position.x, y: shipModel.position.y},
@@ -72,6 +86,30 @@ shipBody.createFixture({
     density: 1.5625,
     friction: 0.3,
 })
+const curve = new THREE.EllipseCurve(
+        0,0,
+        asteroidRadius, asteroidRadius,
+    )
+
+
+const points = curve.getPoints(64)
+const geometry = new THREE.BufferGeometry().setFromPoints(points)
+const material = new THREE.LineBasicMaterial({
+    color: 0x00ff00,
+    depthTest: false
+
+})
+const hitboxOutline = new THREE.LineLoop(geometry, material)
+asteroidGroup.add(hitboxOutline)
+let asteroidBody = world.createBody({
+    type: "static",
+    position: asteroidGroup.position,
+})
+
+let asteroidFixture = asteroidBody.createFixture({
+    shape: planck.Circle(asteroidRadius),
+})
+
 
 // detect contacts
 world.on('begin-contact', function(contact){
@@ -133,7 +171,7 @@ function animate(time){
 
     if (forwardHeld){
         if (!turnLeft || !turnRight){
-            tiltGroup.rotation.y = THREE.MathUtils.damp(tiltGroup.rotation.y,0, 2, delta )
+            shipTiltGroup.rotation.y = THREE.MathUtils.damp(shipTiltGroup.rotation.y,0, 2, delta )
             applyLocalForce(forwardForce)
         }
         
@@ -141,7 +179,7 @@ function animate(time){
         if (localShipVelocity.y != 0){
             applyLocalForce(backwardsForce)
         }
-        tiltGroup.rotation.y = THREE.MathUtils.damp(tiltGroup.rotation.y,0, 2, delta )
+        shipTiltGroup.rotation.y = THREE.MathUtils.damp(shipTiltGroup.rotation.y,0, 2, delta )
 
     }
 
@@ -149,16 +187,16 @@ function animate(time){
         shipBody.setAngularVelocity(turnSpeed)
 
         /* spaceship tilting on the y axis when turning left or right */
-        tiltGroup.rotation.y = (THREE.MathUtils.damp(tiltGroup.rotation.y, -(THREE.MathUtils.degToRad(70)), tiltStrength, delta))
+        shipTiltGroup.rotation.y = (THREE.MathUtils.damp(shipTiltGroup.rotation.y, -(THREE.MathUtils.degToRad(70)), tiltStrength, delta))
 
     }
 
-    group.rotation.z = shipBody.getAngle();
+    shipGroup.rotation.z = shipBody.getAngle();
     if (turnRight && !turnLeft){
         shipBody.setAngularVelocity(-turnSpeed)
 
         /* spaceship tilting on the y axis when turning left or right */
-        tiltGroup.rotation.y = (THREE.MathUtils.damp(tiltGroup.rotation.y, (THREE.MathUtils.degToRad(70)), tiltStrength, delta))
+        shipTiltGroup.rotation.y = (THREE.MathUtils.damp(shipTiltGroup.rotation.y, (THREE.MathUtils.degToRad(70)), tiltStrength, delta))
 
     }
     
@@ -171,13 +209,18 @@ function animate(time){
             shipBody.setAngularVelocity(Math.min(0, shipBody.getAngularVelocity() + recoverAngularVelocity * delta))
         }
         }
+
+    //asteroid turning
+    asteroidTiltGroup.rotation.y += 0.2 * delta;
+    asteroidTiltGroup.rotation.x += 0.5 * delta;
+
     const shipPosition = shipBody.getPosition()
-    group.position.x = shipPosition.x
-    group.position.y = shipPosition.y
+    shipGroup.position.x = shipPosition.x
+    shipGroup.position.y = shipPosition.y
 
     world.step(delta);
-    camera.position.x = group.position.x;
-    camera.position.y = group.position.y;
+    camera.position.x = shipGroup.position.x;
+    camera.position.y = shipGroup.position.y;
     renderer.render(scene, camera)
     for (const star of stars){
         star.material.opacity = 0.7 + Math.sin(time / 500 + star.pulseOffset) * 0.3;
@@ -207,7 +250,7 @@ function createStar(x, y){
     gradient.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
     gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
 
-   ctx.beginPath();
+    ctx.beginPath();
     ctx.arc(starCanvas.width/2, starCanvas.height/2, starRadius+innerGlowRadius, 0, Math.PI*2);
     ctx.fillStyle = gradient
     ctx.fill()
@@ -315,6 +358,7 @@ function createBorderChain(){
 
 
 }
+
 
 createBorderChain()
 createBorderLine()
