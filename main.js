@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as planck from 'planck';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { distance } from 'three/tsl';
 
 
 /* scene and ship creation */
@@ -20,7 +21,11 @@ const forwardForce = {x: 0, y: 20};
 const world = new planck.World({gravity: {x:0, y:0}});
 const mapHeight = 50;
 const mapWidth = 50;
+const numberOfColumns = 20;
+const numberOfRows = 20;
 
+const cell_width = mapWidth / numberOfColumns
+const cell_height = mapHeight / numberOfColumns
 // set up scene
 const scene = new THREE.Scene();
 scene.add(new THREE.AmbientLight(0xffffff, 0));
@@ -59,19 +64,11 @@ shipModel.rotation.y = THREE.MathUtils.degToRad(180)
 
 scene.add(shipGroup)
  
-// set up asteroid groups and create
-const asteroidRadius = 2
-const asteroidGroup = new THREE.Group();
-const asteroidTiltGroup = new THREE.Group()
-asteroidGroup.add(asteroidTiltGroup)
-const loadAsteroid = await loader.loadAsync('./asteroid.glb');
-const asteroid = loadAsteroid.scene;
-asteroidTiltGroup.add(asteroid)
-asteroid.scale.setScalar(asteroidRadius)
-asteroidGroup.position.set(5, 5, 0)
-console.log(asteroidGroup.position)
+// set up asteroid array
+const numberOfAsteroids = 10
+const asteroids = []
 
-scene.add(asteroidGroup)
+
 
 /* planck js */
 let shipBody = world.createBody({
@@ -86,29 +83,9 @@ shipBody.createFixture({
     density: 1.5625,
     friction: 0.3,
 })
-const curve = new THREE.EllipseCurve(
-        0,0,
-        asteroidRadius, asteroidRadius,
-    )
 
 
-const points = curve.getPoints(64)
-const geometry = new THREE.BufferGeometry().setFromPoints(points)
-const material = new THREE.LineBasicMaterial({
-    color: 0x00ff00,
-    depthTest: false
 
-})
-const hitboxOutline = new THREE.LineLoop(geometry, material)
-asteroidGroup.add(hitboxOutline)
-let asteroidBody = world.createBody({
-    type: "static",
-    position: asteroidGroup.position,
-})
-
-let asteroidFixture = asteroidBody.createFixture({
-    shape: planck.Circle(asteroidRadius),
-})
 
 
 // detect contacts
@@ -211,9 +188,12 @@ function animate(time){
         }
 
     //asteroid turning
-    asteroidTiltGroup.rotation.y += 0.2 * delta;
-    asteroidTiltGroup.rotation.x += 0.5 * delta;
+    for (const asteroidTiltGroup of asteroids){
+        asteroidTiltGroup.rotation.y += 0.2 * delta;
+        asteroidTiltGroup.rotation.x += 0.5 * delta;
 
+    }
+    
     const shipPosition = shipBody.getPosition()
     shipGroup.position.x = shipPosition.x
     shipGroup.position.y = shipPosition.y
@@ -298,40 +278,92 @@ function drawLine(firstPointX, firstPointY, secondPointX, secondPointY, color= 0
 
 
 
-const numberOfColumns = 20;
-const numberOfRows = 20;
 
-const cell_width = mapWidth / numberOfColumns
-const cell_height = mapHeight / numberOfColumns
+function createStars(){
+    for (let column = 0; column < numberOfColumns; column ++){
+        for (let row = 0; row < numberOfRows; row ++){
+            if (row != 0 || row != numberOfRows - 1 || column != 0 || column != numberOfColumns - 1 ){
 
-for (let column = 0; column < numberOfColumns; column ++){
-    for (let row = 0; row < numberOfRows; row ++){
-        if (row != 0 || row != numberOfRows - 1 || column != 0 || column != numberOfColumns - 1 ){
+                const cellLeft = -(mapWidth/2) + (cell_width * column) 
+                const cellBottom = -(mapHeight/2) + (cell_height * row)
+                const cellRight = cellLeft + cell_width
+                const cellTop = cellBottom + cell_height
+                
+                const x = cellLeft + Math.random() * cell_width
+                const y = cellBottom + Math.random() * cell_height
 
-            const cellLeft = -(mapWidth/2) + (cell_width * column) 
-            const cellBottom = -(mapHeight/2) + (cell_height * row)
-            const cellRight = cellLeft + cell_width
-            const cellTop = cellBottom + cell_height
-            
-            const x = cellLeft + Math.random() * cell_width
-            const y = cellBottom + Math.random() * cell_height
-
-            const star = createStar(x, y)
-            star['pulseOffset'] = Math.random() * Math.PI * 2;
-            stars.push(star)
+                const star = createStar(x, y)
+                star['pulseOffset'] = Math.random() * Math.PI * 2;
+                stars.push(star)
 
 
-            // /* draw top */
-            // drawLine(cellLeft, cellTop, cellRight, cellTop)
-            // /* draw bottom */
-            // drawLine(cellLeft, cellBottom, cellRight, cellBottom)
-            // /* draw left */
-            // drawLine(cellLeft, cellTop, cellLeft, cellBottom)
-            // /* draw right */
-            // drawLine(cellRight, cellTop, cellRight, cellBottom)
+                // /* draw top */
+                // drawLine(cellLeft, cellTop, cellRight, cellTop)
+                // /* draw bottom */
+                // drawLine(cellLeft, cellBottom, cellRight, cellBottom)
+                // /* draw left */
+                // drawLine(cellLeft, cellTop, cellLeft, cellBottom)
+                // /* draw right */
+                // drawLine(cellRight, cellTop, cellRight, cellBottom)
 
+            }
         }
     }
+}
+
+async function createAsteroids(){
+    const asteroidRadius = 2
+
+    const spawnWidth = mapWidth - asteroidRadius * 2
+    const spawnHeight = mapHeight - asteroidRadius * 2
+    const x = -spawnWidth / 2  + Math.random() * spawnWidth
+    const y = -spawnHeight / 2  + Math.random() * spawnHeight
+    const proposedPosition = new THREE.Vector3(x,y, 0)
+    for (const asteroid of asteroids){
+        const distanceFromProposed = new THREE.Vector3(asteroid.x, asteroid.y, asteroid.z)
+        const distance = proposedPosition.distanceTo(asteroid.parent.position)
+        if (distance < asteroidRadius + 2){
+            return 'Found existing asteroid too close!'
+        }
+    }
+
+
+    const asteroidGroup = new THREE.Group();
+    const asteroidTiltGroup = new THREE.Group()
+    asteroidGroup.add(asteroidTiltGroup)
+    const loadAsteroid = await loader.loadAsync('./asteroid.glb');
+    const asteroid = loadAsteroid.scene;
+    asteroidTiltGroup.add(asteroid)
+    asteroid.scale.setScalar(asteroidRadius)
+    console.log(asteroidGroup.position)
+    
+    
+    asteroidGroup.position.set(x, y, 0)
+    let asteroidBody = world.createBody({
+    type: "static",
+    position: asteroidGroup.position,
+    })
+    scene.add(asteroidGroup)
+    asteroids.push(asteroidTiltGroup)
+    const curve = new THREE.EllipseCurve(
+        0,0,
+        asteroidRadius, asteroidRadius,
+    )
+
+
+    const points = curve.getPoints(64)
+    const geometry = new THREE.BufferGeometry().setFromPoints(points)
+    const material = new THREE.LineBasicMaterial({
+        color: 0x00ff00,
+        depthTest: false
+
+    })
+    const hitboxOutline = new THREE.LineLoop(geometry, material)
+    asteroidGroup.add(hitboxOutline)
+    let asteroidFixture = asteroidBody.createFixture({
+        shape: planck.Circle(asteroidRadius),
+
+})
 }
 
 function createBorderChain(){
@@ -358,7 +390,11 @@ function createBorderChain(){
 
 
 }
-
-
+for (let i = 0; i < numberOfAsteroids ; i++ ){
+    if (await createAsteroids() == 'Found existing asteroid too close!'){
+        i -= 1
+    }
+}
+createStars()
 createBorderChain()
 createBorderLine()
