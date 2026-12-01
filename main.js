@@ -92,10 +92,13 @@ shipBody.createFixture({
 world.on('begin-contact', function(contact){
     const contactAName = (contact.getFixtureA().getBody().getUserData())
     const contactBName = (contact.getFixtureB().getBody().getUserData())
-    if (contactAName == 'ship' && contactBName == 'wall' || contactBName == 'ship' && contactAName == 'wall'){
+    if (contactAName == 'ship' && contactBName == 'wall'){
         hitWall = true
         setTimeout(() => {hitWall = false}, 500)
-    }})
+    }
+    if (contactAName == 'ship' && contactBName == 'asteroid'){
+    }
+})
 
 
 /* input */ 
@@ -342,6 +345,7 @@ async function createAsteroids(){
     let asteroidBody = world.createBody({
     type: "static",
     position: asteroidGroup.position,
+    userData: 'asteroid',
     })
     scene.add(asteroidGroup)
     asteroids.push(asteroidTiltGroup)
@@ -362,6 +366,7 @@ async function createAsteroids(){
     asteroidGroup.add(hitboxOutline)
     let asteroidFixture = asteroidBody.createFixture({
         shape: planck.Circle(asteroidRadius),
+        restitution: 0.4
 
 })
 }
