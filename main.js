@@ -90,6 +90,15 @@ shipBody.createFixture({
 
 // detect contacts
 world.on('begin-contact', function(contact){
+    // get contact location
+    console.log(shipBody.getLinearVelocity())
+    let contactInfo = contact.getWorldManifold(null)
+    const contactPoint = contactInfo.points[0]
+    const speed = shipBody.getLinearVelocity().length()
+    const radius = Math.max(0.05, speed ** 2* 0.015)
+    console.log("Speed", speed, "radius", radius )
+    createCircle(contactPoint.x, contactPoint.y, radius)
+
     const contactAName = (contact.getFixtureA().getBody().getUserData())
     const contactBName = (contact.getFixtureB().getBody().getUserData())
     if (contactAName == 'ship' && contactBName == 'wall'){
@@ -338,7 +347,6 @@ async function createAsteroids(){
     const asteroid = loadAsteroid.scene;
     asteroidTiltGroup.add(asteroid)
     asteroid.scale.setScalar(asteroidRadius)
-    console.log(asteroidGroup.position)
     
     
     asteroidGroup.position.set(x, y, 0)
@@ -399,6 +407,14 @@ for (let i = 0; i < numberOfAsteroids ; i++ ){
     if (await createAsteroids() == 'Found existing asteroid too close!'){
         i -= 1
     }
+}
+function createCircle(x, y, radius){
+    const geometry = new THREE.CircleGeometry(radius, 32)
+    const material = new THREE.MeshBasicMaterial({color: 0xFF0000})
+    const circle = new THREE.Mesh(geometry, material)
+    circle.position.set(x, y)
+    scene.add(circle)
+
 }
 createStars()
 createBorderChain()
