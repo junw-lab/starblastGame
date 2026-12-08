@@ -15,7 +15,8 @@ let tiltStrength = 3
 let recoverAngularVelocity = 15;
 let hitWall = false
 const forwardForce = {x: 0, y: 20};
-
+let knockbackTime = 0
+let knockbackForce = 0
 
 // set up map
 const world = new planck.World({gravity: {x:0, y:0}});
@@ -68,13 +69,16 @@ scene.add(shipGroup)
 const numberOfAsteroids = 10
 const asteroids = []
 
-
+const shipHealth = 100
 
 /* planck js */
 let shipBody = world.createBody({
     type: "dynamic",
     position: {x: shipModel.position.x, y: shipModel.position.y},
-    userData: 'ship',
+    userData: {
+        type: 'ship',
+        health: shipHealth
+    }
 
 })
 
@@ -96,16 +100,31 @@ world.on('begin-contact', function(contact){
     const contactPoint = contactInfo.points[0]
     const speed = shipBody.getLinearVelocity().length()
     const radius = Math.max(0.05, speed ** 2* 0.015)
-    console.log("Speed", speed, "radius", radius )
     createCircle(contactPoint.x, contactPoint.y, radius)
 
-    const contactAName = (contact.getFixtureA().getBody().getUserData())
-    const contactBName = (contact.getFixtureB().getBody().getUserData())
-    if (contactAName == 'ship' && contactBName == 'wall'){
+    const contactAData = (contact.getFixtureA().getBody().getUserData())
+    const contactBData = (contact.getFixtureB().getBody().getUserData())
+    if (contactAData == 'ship' && contactBData == 'wall'){
         hitWall = true
         setTimeout(() => {hitWall = false}, 500)
+        knockbackTime = 0.15
+        knockbackForce = shipBody.getMass() * (5 + speed * 2.5)
     }
-    if (contactAName == 'ship' && contactBName == 'asteroid'){
+    if (contactAData.type == 'ship' && contactBData.type == 'asteroid'){
+        contactBData.health -= 30
+        knockbackTime = 0.15
+        knockbackForce = shipBody.getMass() * (5 + speed * 2.5)
+        console.log('Asteroid health: ', contactBData.health)
+        console.log('ship health: ', contactAData.health)
+
+        contactAData.health -= 30
+        
+    } if (contactAData.type == 'asteroid' && contactBData.type == 'ship'){
+        contactAData.health -= 30
+        contactBData.health -= 30
+        console.log('Asteroid health: ', contactAData)
+        console.log('Ship health: ', contactAData.health)
+
     }
 })
 
@@ -157,8 +176,10 @@ function animate(time){
     }
     
     applyLocalForce(sidewaysForce)
-
-    if (forwardHeld){
+    if (knockbackTime > 0){
+        applyLocalForce({x: 0, y: -knockbackForce})
+        knockbackTime = Math.max(0, knockbackTime - delta)
+    } else if (forwardHeld){
         if (!turnLeft || !turnRight){
             shipTiltGroup.rotation.y = THREE.MathUtils.damp(shipTiltGroup.rotation.y,0, 2, delta )
             applyLocalForce(forwardForce)
@@ -347,13 +368,18 @@ async function createAsteroids(){
     const asteroid = loadAsteroid.scene;
     asteroidTiltGroup.add(asteroid)
     asteroid.scale.setScalar(asteroidRadius)
-    
+    const asteroidHealth = 300
     
     asteroidGroup.position.set(x, y, 0)
     let asteroidBody = world.createBody({
     type: "static",
     position: asteroidGroup.position,
-    userData: 'asteroid',
+    //fix 
+    //Uncaught TypeError: can't assign to property "health" on "asteroid": not an object
+    userData: {
+        type: 'asteroid', 
+        health: asteroidHealth
+    }
     })
     scene.add(asteroidGroup)
     asteroids.push(asteroidTiltGroup)
@@ -374,7 +400,7 @@ async function createAsteroids(){
     asteroidGroup.add(hitboxOutline)
     let asteroidFixture = asteroidBody.createFixture({
         shape: planck.Circle(asteroidRadius),
-        restitution: 0.4
+        restitution: 0
 
 })
 }
