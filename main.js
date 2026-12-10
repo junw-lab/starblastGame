@@ -1,15 +1,18 @@
 import * as THREE from 'three';
 import * as planck from 'planck';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { distance } from 'three/tsl';
 import { createStar } from './map';
 import { createStars } from './map';
 import { createBorderLine } from './map'
 import { drawLine } from './map';
 import { stars } from './map';
-import {mapWidth} from './map'
+import { mapWidth } from './map'
 import { mapHeight } from './map';
 import { createBorderChain } from './map';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { updateUI } from './ui';
+const loader = new GLTFLoader();
+
 /* scene and ship creation */
 let forwardSpeed = 0
 let maximumSpeed = 6
@@ -23,7 +26,7 @@ let hitWall = false
 const forwardForce = { x: 0, y: 20 };
 let knockbackTime = 0
 let knockbackForce = 0
-
+import { createShip } from './ship';
 const world = new planck.World({ gravity: { x: 0, y: 0 } });
 
 
@@ -50,44 +53,11 @@ const timer = new THREE.Timer();
 timer.connect(document)
 
 // set up groups and load ship
-const shipGroup = new THREE.Group();
-const shipTiltGroup = new THREE.Group();
-shipGroup.add(shipTiltGroup)
-
-const loader = new GLTFLoader();
-const loadShipModel = await loader.loadAsync('./Ship.glb');
-const shipModel = loadShipModel.scene;
-shipModel.scale.setScalar(0.8)
-shipTiltGroup.add(shipModel)
-
-shipModel.rotation.x = THREE.MathUtils.degToRad(90)
-shipModel.rotation.y = THREE.MathUtils.degToRad(180)
-
-scene.add(shipGroup)
+const { shipBody, shipGroup, shipTiltGroup } = await createShip(scene, world)
 
 // set up asteroid array
 const numberOfAsteroids = 10
 const asteroids = []
-
-const shipHealth = 100
-
-/* planck js */
-let shipBody = world.createBody({
-    type: "dynamic",
-    position: { x: shipModel.position.x, y: shipModel.position.y },
-    userData: {
-        type: 'ship',
-        health: shipHealth
-    }
-
-})
-
-shipBody.createFixture({
-    shape: new planck.Box(0.4, 1.2),
-    density: 1.5625,
-    friction: 0.3,
-})
-
 
 
 
@@ -111,17 +81,20 @@ world.on('begin-contact', function (contact) {
         knockbackForce = shipBody.getMass() * (5 + speed * 2.5)
     }
     if (contactAData.type == 'ship' && contactBData.type == 'asteroid') {
+        contactAData.health -= 30
         contactBData.health -= 30
+        updateUI(contactAData.health)
         knockbackTime = 0.15
         knockbackForce = shipBody.getMass() * (5 + speed * 2.5)
         console.log('Asteroid health: ', contactBData.health)
         console.log('ship health: ', contactAData.health)
 
-        contactAData.health -= 30
 
     } if (contactAData.type == 'asteroid' && contactBData.type == 'ship') {
         contactAData.health -= 30
         contactBData.health -= 30
+            updateUI(contactBData.health)
+
         console.log('Asteroid health: ', contactAData)
         console.log('Ship health: ', contactAData.health)
 
@@ -258,50 +231,50 @@ async function createAsteroids() {
 
         if (distance < asteroidRadius + 2) {
             return 'Found existing asteroid too close!'
-        
+
+        }
     }
-}
-const asteroidGroup = new THREE.Group();
-const asteroidTiltGroup = new THREE.Group()
-asteroidGroup.add(asteroidTiltGroup)
-const loadAsteroid = await loader.loadAsync('./asteroid.glb');
-const asteroid = loadAsteroid.scene;
-asteroidTiltGroup.add(asteroid)
-asteroid.scale.setScalar(asteroidRadius)
-const asteroidHealth = 300
+    const asteroidGroup = new THREE.Group();
+    const asteroidTiltGroup = new THREE.Group()
+    asteroidGroup.add(asteroidTiltGroup)
+    const loadAsteroid = await loader.loadAsync('./asteroid.glb');
+    const asteroid = loadAsteroid.scene;
+    asteroidTiltGroup.add(asteroid)
+    asteroid.scale.setScalar(asteroidRadius)
+    const asteroidHealth = 300
 
-asteroidGroup.position.set(x, y, 0)
-let asteroidBody = world.createBody({
-    type: "static",
-    position: asteroidGroup.position,
-    //fix 
-    //Uncaught TypeError: can't assign to property "health" on "asteroid": not an object
-    userData: {
-        type: 'asteroid',
-        health: asteroidHealth
-    }
-})
-scene.add(asteroidGroup)
-asteroids.push(asteroidTiltGroup)
-const curve = new THREE.EllipseCurve(
-    0, 0,
-    asteroidRadius, asteroidRadius,
-)
+    asteroidGroup.position.set(x, y, 0)
+    let asteroidBody = world.createBody({
+        type: "static",
+        position: asteroidGroup.position,
+        //fix 
+        //Uncaught TypeError: can't assign to property "health" on "asteroid": not an object
+        userData: {
+            type: 'asteroid',
+            health: asteroidHealth
+        }
+    })
+    scene.add(asteroidGroup)
+    asteroids.push(asteroidTiltGroup)
+    const curve = new THREE.EllipseCurve(
+        0, 0,
+        asteroidRadius, asteroidRadius,
+    )
 
 
-const points = curve.getPoints(64)
-const geometry = new THREE.BufferGeometry().setFromPoints(points)
-const material = new THREE.LineBasicMaterial({
-    color: 0x00ff00,
-    depthTest: false
+    const points = curve.getPoints(64)
+    const geometry = new THREE.BufferGeometry().setFromPoints(points)
+    const material = new THREE.LineBasicMaterial({
+        color: 0x00ff00,
+        depthTest: false
 
-})
-const hitboxOutline = new THREE.LineLoop(geometry, material)
-asteroidGroup.add(hitboxOutline)
-let asteroidFixture = asteroidBody.createFixture({
-    shape: planck.Circle(asteroidRadius),
-    restitution: 0
-})
+    })
+    const hitboxOutline = new THREE.LineLoop(geometry, material)
+    asteroidGroup.add(hitboxOutline)
+    let asteroidFixture = asteroidBody.createFixture({
+        shape: planck.Circle(asteroidRadius),
+        restitution: 0
+    })
 }
 for (let i = 0; i < numberOfAsteroids; i++) {
     if (await createAsteroids() == 'Found existing asteroid too close!') {
@@ -319,3 +292,4 @@ function createCircle(x, y, radius) {
 createStars(scene)
 createBorderChain(world)
 createBorderLine(scene)
+updateUI(100)
