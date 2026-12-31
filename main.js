@@ -11,8 +11,10 @@ import { mapHeight } from './map';
 import { createBorderChain } from './map';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { updateUI } from './ui';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 const loader = new GLTFLoader();
-
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 /* scene and ship creation */
 let forwardSpeed = 0
 let maximumSpeed = 6
@@ -27,20 +29,39 @@ const forwardForce = { x: 0, y: 20 };
 let knockbackTime = 0
 let knockbackForce = 0
 import { createShip } from './ship';
+import { RenderPass } from 'three/examples/jsm/Addons.js';
 const world = new planck.World({ gravity: { x: 0, y: 0 } });
 
 // set up scene
 const scene = new THREE.Scene();
 scene.add(new THREE.AmbientLight(0xffffff, 0));
 
-// set up renderer
-const renderer = new THREE.WebGLRenderer();
-renderer.setSize(window.innerWidth, window.innerHeight);
-document.body.appendChild(renderer.domElement);
-
 // set up camera
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
 camera.position.z = 15;
+
+// set up renderer
+const renderer = new THREE.WebGLRenderer();
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// post processing
+const composer = new EffectComposer(renderer)
+composer.addPass(new RenderPass(scene, camera))
+const bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    0.5,  // strength
+    0.4,  // radius
+    1.0   // threshold
+);
+composer.addPass(bloomPass);
+const outputPass = new OutputPass();
+composer.addPass( outputPass );
+
+
+
+
 
 // set up lighting 
 const directionalLight = new THREE.DirectionalLight(0xffffff, 3);
@@ -227,7 +248,8 @@ function animate(time) {
     world.step(delta);
     camera.position.x = shipGroup.position.x;
     camera.position.y = shipGroup.position.y;
-    renderer.render(scene, camera)
+    composer.render(delta)
+
     for (const star of stars) {
         star.material.opacity = 0.7 + Math.sin(time / 500 + star.pulseOffset) * 0.3;
     }
@@ -323,7 +345,7 @@ function createContactExplosion(x, y, normal) {
 
     const geometry = new THREE.IcosahedronGeometry(Math.max(0.2, Math.random() * 0.5), 0)
     const material = new THREE.MeshBasicMaterial({ color: 'orange' })
-
+    material.color.multiplyScalar(4)
     const mesh = new THREE.Mesh(geometry, material)
 
     const particle = {
