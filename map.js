@@ -86,6 +86,7 @@ export function createStars(scene){
                 const y = cellBottom + Math.random() * cell_height
 
                 const star = createStar(x, y, scene)
+                
                 star['pulseOffset'] = Math.random() * Math.PI * 2;
                 stars.push(star)
 

@@ -42,6 +42,8 @@ camera.position.z = 15;
 
 // set up renderer
 const renderer = new THREE.WebGLRenderer();
+renderer.setPixelRatio(window.devicePixelRatio);
+
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
@@ -57,7 +59,7 @@ const bloomPass = new UnrealBloomPass(
 );
 composer.addPass(bloomPass);
 const outputPass = new OutputPass();
-composer.addPass( outputPass );
+composer.addPass(outputPass);
 
 
 
@@ -101,8 +103,16 @@ world.on('begin-contact', function (contact) {
         knockbackForce = shipBody.getMass() * (5 + speed * 2.5)
     }
     if (contactAData.type == 'ship' && contactBData.type == 'asteroid') {
+
+        //ship
         contactAData.health -= 30
+
+        //asteroid
         contactBData.health -= 30
+        const healthbar = contactBData.healthbar
+        healthbar.scale.x = Math.max(0, contactBData.health / 300)
+
+
         updateUI(contactAData.health)
         knockbackTime = 0.15
         knockbackForce = shipBody.getMass() * (5 + speed * 2.5)
@@ -286,6 +296,35 @@ async function createAsteroids() {
     const asteroidHealth = 300
 
     asteroidGroup.position.set(x, y, 0)
+
+    // asteroid health bar
+    const asteroidHealthGroup = new THREE.Group()
+
+    const foregroundGeometry = new THREE.PlaneGeometry(5, 0.5)
+    const foregroundMaterial = new THREE.MeshBasicMaterial({
+        "color": 'green',
+    })
+    const foregroundMesh = new THREE.Mesh(foregroundGeometry, foregroundMaterial)
+
+    asteroidHealthGroup.add(foregroundMesh)
+
+    const backgroundGeometry = new THREE.PlaneGeometry(5, 0.5)
+    const backgroundMaterial = new THREE.MeshBasicMaterial({
+            "color": 'grey',
+        })
+    const backgroundMesh = new THREE.Mesh(backgroundGeometry, backgroundMaterial)
+    backgroundMesh.position.z = -0.01
+
+    asteroidHealthGroup.add(backgroundMesh)
+    
+    asteroidGroup.add(asteroidHealthGroup)
+    asteroidHealthGroup.position.y = -2.5
+    foregroundGeometry.translate(2.5, 0, 0)
+    foregroundMesh.position.x = -2.5
+        
+    scene.add(asteroidGroup)
+    asteroids.push(asteroidTiltGroup)
+
     let asteroidBody = world.createBody({
         type: "static",
         position: asteroidGroup.position,
@@ -293,11 +332,12 @@ async function createAsteroids() {
         //Uncaught TypeError: can't assign to property "health" on "asteroid": not an object
         userData: {
             type: 'asteroid',
-            health: asteroidHealth
+            health: asteroidHealth,
+            healthbar: foregroundMesh
         }
     })
-    scene.add(asteroidGroup)
-    asteroids.push(asteroidTiltGroup)
+
+
     const curve = new THREE.EllipseCurve(
         0, 0,
         asteroidRadius, asteroidRadius,
@@ -353,7 +393,7 @@ function createContactExplosion(x, y, normal) {
         "direction": direction,
         "x": x,
         "y": y,
-        "duration": Math.max(0.6, Math.random() *0.8),
+        "duration": Math.max(0.6, Math.random() * 0.8),
         "speed": 10
     }
 
@@ -364,6 +404,8 @@ function createContactExplosion(x, y, normal) {
     console.log("particle x: ", x, "particle y: ", y, "particle normal: ", normal)
     scene.add(mesh)
 }
+
+
 createStars(scene)
 createBorderChain(world)
 createBorderLine(scene)
