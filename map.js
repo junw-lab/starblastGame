@@ -1,14 +1,15 @@
 import * as THREE from 'three'
 import * as planck from "planck"
-export const mapHeight = 50;
-export const mapWidth = 50;
-const numberOfColumns = 20;
-const numberOfRows = 20;
+export const mapHeight = 100;
+export const mapWidth = 100;
+const numberOfColumns = 30;
+const numberOfRows = 30;
 
 const cell_width = mapWidth / numberOfColumns
 const cell_height = mapHeight / numberOfColumns
 
 export const stars = []
+
 export function createStar(x, y, scene){
     const starCanvas = document.createElement('canvas')
     starCanvas.width = 64;
@@ -87,16 +88,6 @@ export function createStars(scene){
                 const star = createStar(x, y, scene)
                 star['pulseOffset'] = Math.random() * Math.PI * 2;
                 stars.push(star)
-
-
-                // /* draw top */
-                // drawLine(cellLeft, cellTop, cellRight, cellTop)
-                // /* draw bottom */
-                // drawLine(cellLeft, cellBottom, cellRight, cellBottom)
-                // /* draw left */
-                // drawLine(cellLeft, cellTop, cellLeft, cellBottom)
-                // /* draw right */
-                // drawLine(cellRight, cellTop, cellRight, cellBottom)
 
             }
         }

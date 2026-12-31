@@ -29,7 +29,6 @@ let knockbackForce = 0
 import { createShip } from './ship';
 const world = new planck.World({ gravity: { x: 0, y: 0 } });
 
-
 // set up scene
 const scene = new THREE.Scene();
 scene.add(new THREE.AmbientLight(0xffffff, 0));
@@ -59,7 +58,7 @@ const { shipBody, shipGroup, shipTiltGroup } = await createShip(scene, world)
 const numberOfAsteroids = 10
 const asteroids = []
 
-
+const particles = []
 
 
 // detect contacts
@@ -70,7 +69,7 @@ world.on('begin-contact', function (contact) {
     const contactPoint = contactInfo.points[0]
     const speed = shipBody.getLinearVelocity().length()
     const radius = Math.max(0.05, speed ** 2 * 0.015)
-    createCircle(contactPoint.x, contactPoint.y, radius)
+    //createCircle(contactPoint.x, contactPoint.y, radius)
 
     const contactAData = (contact.getFixtureA().getBody().getUserData())
     const contactBData = (contact.getFixtureB().getBody().getUserData())
@@ -88,15 +87,22 @@ world.on('begin-contact', function (contact) {
         knockbackForce = shipBody.getMass() * (5 + speed * 2.5)
         console.log('Asteroid health: ', contactBData.health)
         console.log('ship health: ', contactAData.health)
-
+        for (let i = 0; i < 10; i++) {
+            createContactExplosion(contactPoint.x, contactPoint.y, {
+                x: -contactInfo.normal.x,
+                y: -contactInfo.normal.y
+            })
+        }
 
     } if (contactAData.type == 'asteroid' && contactBData.type == 'ship') {
         contactAData.health -= 30
         contactBData.health -= 30
-            updateUI(contactBData.health)
+        updateUI(contactBData.health)
 
         console.log('Asteroid health: ', contactAData)
         console.log('Ship health: ', contactAData.health)
+        createContactExplosion(contactPoint.x, contactPoint.y, normal)
+
 
     }
 })
@@ -204,6 +210,20 @@ function animate(time) {
     shipGroup.position.x = shipPosition.x
     shipGroup.position.y = shipPosition.y
 
+    if (particles.length > 0) {
+        for (const particle of particles) {
+            if (particle.duration >= 0) {
+                particle.mesh.position.x += particle.direction.x * delta * particle.speed
+                particle.mesh.position.y += particle.direction.y * delta * particle.speed
+                particle.duration -= delta
+                particle.mesh.scale.setScalar(particle.duration)
+            } else {
+                particles.splice(particles.indexOf(particle), 1)
+                scene.remove(particle.mesh)
+            }
+        }
+    }
+
     world.step(delta);
     camera.position.x = shipGroup.position.x;
     camera.position.y = shipGroup.position.y;
@@ -288,6 +308,39 @@ function createCircle(x, y, radius) {
     circle.position.set(x, y)
     scene.add(circle)
 
+}
+
+function createContactExplosion(x, y, normal) {
+    // create a hexagon geometry
+    const normalX = normal.x
+    const normalY = normal.y
+
+    const direction = new THREE.Vector3(normal.x, normal.y)
+
+    const angle = THREE.MathUtils.degToRad(Math.random() * 90 - 45)
+
+    direction.applyAxisAngle(new THREE.Vector3(0, 0, 1), angle)
+
+    const geometry = new THREE.IcosahedronGeometry(Math.max(0.2, Math.random() * 0.5), 0)
+    const material = new THREE.MeshBasicMaterial({ color: 'orange' })
+
+    const mesh = new THREE.Mesh(geometry, material)
+
+    const particle = {
+        "mesh": mesh,
+        "direction": direction,
+        "x": x,
+        "y": y,
+        "duration": Math.max(0.6, Math.random() *0.8),
+        "speed": 10
+    }
+
+    particles.push(particle)
+
+
+    mesh.position.set(x, y)
+    console.log("particle x: ", x, "particle y: ", y, "particle normal: ", normal)
+    scene.add(mesh)
 }
 createStars(scene)
 createBorderChain(world)
