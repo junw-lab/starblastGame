@@ -13,6 +13,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { updateUI } from './ui';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { asteroidCollisionEffect } from './particles';
+import { createGem } from './particles';
 const loader = new GLTFLoader();
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 /* scene and ship creation */
@@ -31,7 +33,7 @@ let knockbackForce = 0
 import { createShip } from './ship';
 import { RenderPass } from 'three/examples/jsm/Addons.js';
 const world = new planck.World({ gravity: { x: 0, y: 0 } });
-
+const gemList = []
 // set up scene
 const scene = new THREE.Scene();
 scene.add(new THREE.AmbientLight(0xffffff, 0));
@@ -55,14 +57,11 @@ const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
     0.5,  // strength
     0.4,  // radius
-    1.0   // threshold
+    1   // threshold
 );
 composer.addPass(bloomPass);
 const outputPass = new OutputPass();
 composer.addPass(outputPass);
-
-
-
 
 
 // set up lighting 
@@ -87,7 +86,6 @@ const particles = []
 // detect contacts
 world.on('begin-contact', function (contact) {
     // get contact location
-    console.log(shipBody.getLinearVelocity())
     let contactInfo = contact.getWorldManifold(null)
     const contactPoint = contactInfo.points[0]
     const speed = shipBody.getLinearVelocity().length()
@@ -116,13 +114,19 @@ world.on('begin-contact', function (contact) {
         updateUI(contactAData.health)
         knockbackTime = 0.15
         knockbackForce = shipBody.getMass() * (5 + speed * 2.5)
-        console.log('Asteroid health: ', contactBData.health)
-        console.log('ship health: ', contactAData.health)
         for (let i = 0; i < 10; i++) {
-            createContactExplosion(contactPoint.x, contactPoint.y, {
+            asteroidCollisionEffect(contactPoint.x, contactPoint.y, {
                 x: -contactInfo.normal.x,
                 y: -contactInfo.normal.y
+            }, scene,particles)
+        }
+        if (contactBData.health <= 0) {
+            world.queueUpdate(() => {
+                world.destroyBody(contact.getFixtureB().getBody())
+                createGem(contactBData.mesh.position, scene, gemList)
+                scene.remove(contactBData.mesh)
             })
+
         }
 
     } if (contactAData.type == 'asteroid' && contactBData.type == 'ship') {
@@ -130,9 +134,15 @@ world.on('begin-contact', function (contact) {
         contactBData.health -= 30
         updateUI(contactBData.health)
 
-        console.log('Asteroid health: ', contactAData)
-        console.log('Ship health: ', contactAData.health)
-        createContactExplosion(contactPoint.x, contactPoint.y, normal)
+        asteroidCollisionEffect(contactPoint.x, contactPoint.y, contactInfo.normal, scene, particles)
+        if (contactAData.health <= 0) {
+            world.queueUpdate(() => {
+                world.destroyBody(contact.getFixtureA().getBody())
+                createGem(contactBData.mesh.position, scene, gemList)
+                scene.remove(contactBData.mesh)
+            })
+
+        }
 
 
     }
@@ -310,18 +320,18 @@ async function createAsteroids() {
 
     const backgroundGeometry = new THREE.PlaneGeometry(5, 0.5)
     const backgroundMaterial = new THREE.MeshBasicMaterial({
-            "color": 'grey',
-        })
+        "color": 'grey',
+    })
     const backgroundMesh = new THREE.Mesh(backgroundGeometry, backgroundMaterial)
     backgroundMesh.position.z = -0.01
 
     asteroidHealthGroup.add(backgroundMesh)
-    
+
     asteroidGroup.add(asteroidHealthGroup)
     asteroidHealthGroup.position.y = -2.5
     foregroundGeometry.translate(2.5, 0, 0)
     foregroundMesh.position.x = -2.5
-        
+
     scene.add(asteroidGroup)
     asteroids.push(asteroidTiltGroup)
 
@@ -333,7 +343,8 @@ async function createAsteroids() {
         userData: {
             type: 'asteroid',
             health: asteroidHealth,
-            healthbar: foregroundMesh
+            healthbar: foregroundMesh,
+            mesh: asteroidGroup
         }
     })
 
@@ -371,40 +382,6 @@ function createCircle(x, y, radius) {
     scene.add(circle)
 
 }
-
-function createContactExplosion(x, y, normal) {
-    // create a hexagon geometry
-    const normalX = normal.x
-    const normalY = normal.y
-
-    const direction = new THREE.Vector3(normal.x, normal.y)
-
-    const angle = THREE.MathUtils.degToRad(Math.random() * 90 - 45)
-
-    direction.applyAxisAngle(new THREE.Vector3(0, 0, 1), angle)
-
-    const geometry = new THREE.IcosahedronGeometry(Math.max(0.2, Math.random() * 0.5), 0)
-    const material = new THREE.MeshBasicMaterial({ color: 'orange' })
-    material.color.multiplyScalar(4)
-    const mesh = new THREE.Mesh(geometry, material)
-
-    const particle = {
-        "mesh": mesh,
-        "direction": direction,
-        "x": x,
-        "y": y,
-        "duration": Math.max(0.6, Math.random() * 0.8),
-        "speed": 10
-    }
-
-    particles.push(particle)
-
-
-    mesh.position.set(x, y)
-    console.log("particle x: ", x, "particle y: ", y, "particle normal: ", normal)
-    scene.add(mesh)
-}
-
 
 createStars(scene)
 createBorderChain(world)

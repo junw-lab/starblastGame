@@ -1,0 +1,57 @@
+import * as THREE from 'three';
+import { getGeometryRoughness } from 'three/tsl';
+export function asteroidCollisionEffect(x, y, normal, scene, particles){
+// create a hexagon geometry
+    const direction = new THREE.Vector3(normal.x, normal.y)
+
+    const angle = THREE.MathUtils.degToRad(Math.random() * 90 - 45)
+
+    direction.applyAxisAngle(new THREE.Vector3(0, 0, 1), angle)
+
+    const geometry = new THREE.IcosahedronGeometry(Math.max(0.2, Math.random() * 0.5), 0)
+    const material = new THREE.MeshBasicMaterial({ color: 'orange' })
+    material.color.multiplyScalar(4)
+    const mesh = new THREE.Mesh(geometry, material)
+
+    const particle = {
+        "mesh": mesh,
+        "direction": direction,
+        "x": x,
+        "y": y,
+        "duration": Math.max(0.6, Math.random() * 0.8),
+        "speed": 10
+    }
+
+    particles.push(particle)
+
+
+    mesh.position.set(x, y)
+    console.log("particle x: ", x, "particle y: ", y, "particle normal: ", normal)
+    scene.add(mesh)
+}
+
+export function createGem(position, scene, gemList){
+    // get circular radius of where the gem can spawn
+    const radius = 3
+    const angle = Math.random() * Math.PI * 2
+    const distance = Math.sqrt(Math.random()) * radius
+
+    const spawnX = position.x + Math.cos(angle) * distance
+    const spawnY = position.y + Math.sin(angle) * distance
+    const geometry = new THREE.IcosahedronGeometry(Math.max(0.2, Math.random() * 0.5), 0)
+    const material = new THREE.MeshBasicMaterial({ color: 'orange' })
+    material.color.multiplyScalar(2.7)
+
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.position.x = spawnX
+    mesh.position.y = spawnY
+
+    const gem = {
+        "mesh": mesh,
+        "x": mesh.position.x,
+        "y": mesh.position.y,
+    }
+    scene.add(gem.mesh)
+
+    gemList.push(gem)
+}
