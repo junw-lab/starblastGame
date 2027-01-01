@@ -246,7 +246,13 @@ function animate(time) {
         asteroidTiltGroup.rotation.x += 0.5 * delta;
 
     }
+    // gem turning
+     for (const gem of gemList) {
+        gem.mesh.rotation.y += 0.5 * delta;
+        gem.mesh.rotation.x += 0.5 * delta;
 
+    }
+    // gem turning
     const shipPosition = shipBody.getPosition()
     shipGroup.position.x = shipPosition.x
     shipGroup.position.y = shipPosition.y
