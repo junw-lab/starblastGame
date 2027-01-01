@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { getGeometryRoughness } from 'three/tsl';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const loader = new GLTFLoader();
+const gemGLTF = await loader.loadAsync("/gem.glb");
 export function asteroidCollisionEffect(x, y, normal, scene, particles){
 // create a hexagon geometry
     const direction = new THREE.Vector3(normal.x, normal.y)
@@ -30,7 +32,7 @@ export function asteroidCollisionEffect(x, y, normal, scene, particles){
     scene.add(mesh)
 }
 
-export function createGem(position, scene, gemList){
+export async function createGem(position, scene, gemList){
     // get circular radius of where the gem can spawn
     const radius = 3
     const angle = Math.random() * Math.PI * 2
@@ -42,16 +44,18 @@ export function createGem(position, scene, gemList){
     const material = new THREE.MeshBasicMaterial({ color: 'orange' })
     material.color.multiplyScalar(2.7)
 
-    const mesh = new THREE.Mesh(geometry, material)
+    const mesh = gemGLTF.scene.clone()
+    
     mesh.position.x = spawnX
     mesh.position.y = spawnY
-
+    mesh.position.z = 1
+     
     const gem = {
         "mesh": mesh,
         "x": mesh.position.x,
         "y": mesh.position.y,
     }
     scene.add(gem.mesh)
-
+    
     gemList.push(gem)
 }
