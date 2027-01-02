@@ -28,32 +28,38 @@ export function asteroidCollisionEffect(x, y, normal, scene, particles){
 
 
     mesh.position.set(x, y)
-    console.log("particle x: ", x, "particle y: ", y, "particle normal: ", normal)
     scene.add(mesh)
 }
 
 export async function createGem(position, scene, gemList){
+    //spawn from the center. Provide direction so in animate it moves from centre
+    //to there
+    const centreX = position.x
+    const centreY = position.y
+
     // get circular radius of where the gem can spawn
     const radius = 3
     const angle = Math.random() * Math.PI * 2
     const distance = Math.sqrt(Math.random()) * radius
 
-    const spawnX = position.x + Math.cos(angle) * distance
-    const spawnY = position.y + Math.sin(angle) * distance
+    const moveToX = position.x + Math.cos(angle) * distance
+    const moveToY = position.y + Math.sin(angle) * distance
     const geometry = new THREE.IcosahedronGeometry(Math.max(0.2, Math.random() * 0.5), 0)
     const material = new THREE.MeshBasicMaterial({ color: 'orange' })
     material.color.multiplyScalar(2.7)
 
     const mesh = gemGLTF.scene.clone()
-    
-    mesh.position.x = spawnX
-    mesh.position.y = spawnY
+
+    mesh.position.x = centreX
+    mesh.position.y = centreY
     mesh.position.z = 1
      
     const gem = {
         "mesh": mesh,
         "x": mesh.position.x,
         "y": mesh.position.y,
+        "moveToX": moveToX,
+        "moveToY": moveToY,
     }
     scene.add(gem.mesh)
     

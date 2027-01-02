@@ -248,8 +248,21 @@ function animate(time) {
     }
     // gem turning
      for (const gem of gemList) {
+        gem.mesh.position.x = THREE.MathUtils.damp(
+           gem.mesh.position.x, 
+            gem.moveToX,
+            3,
+            delta
+        )
+        gem.mesh.position.y = THREE.MathUtils.damp(
+            gem.mesh.position.y, 
+            gem.moveToY,
+            3,
+            delta
+        )
         gem.mesh.rotation.y += 0.5 * delta;
         gem.mesh.rotation.x += 0.5 * delta;
+        console.log(gem.mesh.position.x, gem.mesh.position.y)
 
     }
     // gem turning
